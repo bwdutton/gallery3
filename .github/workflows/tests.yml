@@ -1,36 +1,48 @@
 name: test suite
 
-#on: [push, pull_request]
 on:
   push:
     branches:
-      - non_existent
+      - master
+  pull_request:
 
 jobs:
   tests:
     runs-on: self-hosted
+    container: ubuntu:resolute
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: false
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: gallery3
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
     strategy:
       fail-fast: false
       matrix:
-        php-versions: ['8.2']
+        php-versions: ['8.2', '8.3', '8.5']
     env:
       DB_DATABASE: gallery3
       DB_USER: root
       DB_PASSWORD: root
       DB_PORT: 3306
-      DB_HOST: 127.0.0.1
+      DB_HOST: mysql
     steps:
       - name: Install OS packages
-        run: sudo apt-get install -y imagemagick graphicsmagick dcraw ffmpeg git
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y imagemagick graphicsmagick dcraw ffmpeg git mysql-client
 
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Set up MySQL
         run: |
-          sudo /etc/init.d/mysql start
-          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }};' -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
-          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
+          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' -h ${{ env.DB_HOST }} --port ${{ env.DB_PORT }} -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -44,7 +56,7 @@ jobs:
         id: composer-cache
         run: |
           mkdir -p .cache
-          echo "::set-output name=dir::$(composer config cache-files-dir)"
+          echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache dependencies
         uses: actions/cache@v6
@@ -56,10 +68,7 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-
 
       - name: Install dependencies
-        run: composer install
-
-#      - name: Setup tmate session
-#        uses: mxschmitt/action-tmate@v3
+        run: composer install --no-interaction --prefer-dist
 
       - name: linter
         run: bin/linter.sh
