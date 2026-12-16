@@ -1,0 +1,110 @@
+/**
+ * Gallery 3 shared responsive styles
+ *
+ * Load this after the theme's screen.css (and screen-rtl.css) in themes that
+ * set a device-width viewport meta tag.  It makes the YUI grid layout fluid on
+ * narrow screens and stacks the sidebar below the content on phones.
+ *
+ * @requires YUI reset, font, grids CSS
+ */
+
+/* Fluid page width when the viewport is narrower than the fixed YUI docs */
+@media screen and (max-width: 974px) {
+  #doc,
+  #doc2,
+  #doc4,
+  .yui-t1,
+  .yui-t2,
+  .yui-t3,
+  .yui-t4,
+  .yui-t5,
+  .yui-t6,
+  .yui-t7 {
+    margin: 0;
+    width: auto;
+  }
+
+  #g-sidebar {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+  }
+}
+
+/* Single column layout: stack the sidebar below the content */
+@media screen and (max-width: 767px) {
+  #yui-main,
+  .yui-t1 #yui-main,
+  .yui-t2 #yui-main,
+  .yui-t3 #yui-main,
+  .yui-t4 #yui-main,
+  .yui-t5 #yui-main,
+  .yui-t6 #yui-main {
+    float: none;
+    margin: 0;
+  }
+
+  .yui-b,
+  .yui-t1 .yui-b,
+  .yui-t2 .yui-b,
+  .yui-t3 .yui-b,
+  .yui-t4 .yui-b,
+  .yui-t5 .yui-b,
+  .yui-t6 .yui-b {
+    float: none;
+    width: auto;
+  }
+
+  .yui-t1 #yui-main .yui-b,
+  .yui-t2 #yui-main .yui-b,
+  .yui-t3 #yui-main .yui-b,
+  .yui-t4 #yui-main .yui-b,
+  .yui-t5 #yui-main .yui-b,
+  .yui-t6 #yui-main .yui-b,
+  .yui-t7 #yui-main .yui-b {
+    margin: 0;
+  }
+
+  #g-content,
+  #g-sidebar {
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    width: auto;
+  }
+
+  #g-sidebar {
+    clear: both;
+    margin-top: 1em;
+  }
+
+  /* Keep media inside the viewport */
+  #g-content img,
+  #g-sidebar img,
+  #g-content video,
+  #g-content object,
+  #g-content embed {
+    height: auto;
+    max-width: 100%;
+  }
+
+  /* Dialog contents with fixed widths */
+  #g-dialog #g-action-status li,
+  #g-add-photos-status #g-action-status li,
+  .rtl #g-add-photos-status #g-action-status li {
+    width: auto;
+  }
+
+  #g-add-photos-canvas,
+  #g-add-photos-status {
+    max-width: 100%;
+  }
+
+  #g-dialog input.textbox,
+  #g-dialog input[type=text],
+  #g-dialog input[type=password],
+  #g-dialog textarea {
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+  }
+}
