@@ -76,7 +76,6 @@ class test_Core {
       imagefilter($image, IMG_FILTER_COLORIZE,
         hexdec(substr($rand, 0, 2)), hexdec(substr($rand, 2, 2)), hexdec(substr($rand, 4, 2)));
       imagejpeg($image, TMPPATH . "test_$rand.jpg");
-      imagedestroy($image);
       $photo->set_data_file(TMPPATH . "test_$rand.jpg");
     } else {
       // Just use the black dot.

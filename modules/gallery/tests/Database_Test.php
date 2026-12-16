@@ -155,14 +155,14 @@ class Database_Test extends Gallery_Unit_Test_Case {
   }
 
   public function mysqli_result_second_iteration_test() {
-    $groups = ORM::factory("group")->find_all();
+    $items = ORM::factory("item")->find_all();
     $first = [];
-    foreach ($groups as $g) {
-      $first[] = $g->id;
+    foreach ($items as $item) {
+      $first[] = $item->id;
     }
     $second = [];
-    foreach ($groups as $g) {
-      $second[] = $g->id;
+    foreach ($items as $item) {
+      $second[] = $item->id;
     }
     $this->assert_true(count($first) > 0);
     $this->assert_same($first, $second);
