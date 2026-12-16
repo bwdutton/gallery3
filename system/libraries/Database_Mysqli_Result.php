@@ -130,13 +130,18 @@ class Database_Mysqli_Result_Core extends Database_Result {
 	/**
 	 * SeekableIterator: seek
 	 */
-	public function seek($offset): void
+	#[\ReturnTypeWillChange]
+	public function seek($offset)
 	{
 		if ($this->offsetExists($offset) AND $this->result->data_seek($offset))
 		{
 			// Set the current row to the offset
-			$this->current_row = $offset;
+			$this->current_row = $this->internal_row = $offset;
+
+			return TRUE;
 		}
+
+		return FALSE;
 	}
 
 	/**
@@ -145,13 +150,8 @@ class Database_Mysqli_Result_Core extends Database_Result {
     #[\ReturnTypeWillChange]
 	public function current()
 	{
-		if ($this->current_row !== $this->internal_row)
-		{
-			if ( ! $this->offsetExists($this->current_row))
-				return NULL;
-			$this->seek($this->current_row);
-			$this->internal_row = $this->current_row;
-		}
+		if ($this->current_row !== $this->internal_row AND ! $this->seek($this->current_row))
+			return NULL;
 
 		++$this->internal_row;
 
