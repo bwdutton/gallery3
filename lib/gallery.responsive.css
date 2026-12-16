@@ -28,6 +28,11 @@
     overflow-wrap: break-word;
     word-wrap: break-word;
   }
+
+  /* Movie wrappers get an inline width from Item_Model::movie_img() */
+  #g-item .g-movie {
+    max-width: 100%;
+  }
 }
 
 /* Single column layout: stack the sidebar below the content */
