@@ -36,28 +36,27 @@ class File_Proxy_Controller extends Controller {
       ini_set("zlib.output_compression", "Off");
     }
 
-    // request_uri: gallery3/var/albums/foo/bar.jpg?m=1234
-    $request_uri = rawurldecode(Input::instance()->server("REQUEST_URI"));
+    // request_uri: /gallery3/var/albums/foo/bar.jpg?m=1234
+    $request_path = self::_uri_path(Input::instance()->server("REQUEST_URI"));
 
-    // get rid of query parameters
-    // request_uri: gallery3/var/albums/foo/bar.jpg
-    $request_uri = preg_replace("/\?.*/", "", $request_uri);
-
-    // var_uri: gallery3/var/
-    $var_uri = url::file("var/");
-
-    $compare_uri = url::file(ltrim($request_uri,'/'));
+    // The request may arrive with the public base path (eg: /gallery3/var/) or, when a reverse
+    // proxy strips that prefix, with the path local to this server (eg: /var/).  Only compare
+    // paths so that a full URL in site_domain/site_protocol doesn't break the comparison.
+    $file_uri = null;
+    foreach (self::_var_paths() as $var_path) {
+      if (str_starts_with($request_path, $var_path)) {
+        // file_uri: albums/foo/bar.jpg
+        $file_uri = substr($request_path, strlen($var_path));
+        break;
+      }
+    }
 
     // Make sure that the request is for a file inside var
-    $offset = strpos(rawurldecode($compare_uri), $var_uri);
-    if ($offset !== 0) {
+    if ($file_uri === null) {
       $e = new Kohana_404_Exception();
       $e->test_fail_code = 1;
       throw $e;
     }
-
-    // file_uri: albums/foo/bar.jpg
-    $file_uri = substr($compare_uri, strlen($var_uri));
 
     // type: albums
     // path: foo/bar.jpg
@@ -156,5 +155,30 @@ class File_Proxy_Controller extends Controller {
       }
       readfile($file);
     }
+  }
+
+  /**
+   * Reduce a URI or full URL to its decoded path, without scheme, host or query string.
+   */
+  private static function _uri_path($uri) {
+    $uri = preg_replace("/[?#].*/", "", (string) $uri);
+    $uri = preg_replace("#^[a-z][a-z0-9+.-]*://[^/]*#i", "", $uri);
+    return rawurldecode($uri);
+  }
+
+  /**
+   * Possible paths to the var directory: the public one from url::file() and the one local to
+   * this server derived from the script name, the same way core.site_domain does it.
+   */
+  private static function _var_paths() {
+    $paths = [self::_uri_path(url::file("var/"))];
+
+    $script_name = Input::instance()->server("SCRIPT_NAME");
+    $script_file = basename((string) Input::instance()->server("SCRIPT_FILENAME"));
+    if ($script_name && $script_file && ($pos = strpos($script_name, $script_file)) !== false) {
+      $paths[] = rtrim(substr($script_name, 0, $pos), "/") . "/var/";
+    }
+
+    return array_unique($paths);
   }
 }

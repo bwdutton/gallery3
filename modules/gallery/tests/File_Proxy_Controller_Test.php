@@ -43,6 +43,13 @@ class File_Proxy_Controller_Test extends Gallery_Unit_Test_Case {
     $this->assert_same($photo->file_path(), $controller->__call("", []));
   }
 
+  public function full_url_request_uri_test() {
+    $photo = test::random_photo();
+    $_SERVER["REQUEST_URI"] = url::abs_file("var/albums/{$photo->name}?a=1");
+    $controller = new File_Proxy_Controller();
+    $this->assert_same($photo->file_path(), $controller->__call("", []));
+  }
+
   public function file_must_be_in_var_test() {
     $_SERVER["REQUEST_URI"] = url::file("index.php");
     $controller = new File_Proxy_Controller();
