@@ -167,6 +167,20 @@ class Database_Test extends Gallery_Unit_Test_Case {
     $this->assert_true(count($first) > 0);
     $this->assert_same($first, $second);
   }
+
+  public function mysqli_result_offset_get_test() {
+    test::random_album();
+    test::random_album();
+    $sql = "SELECT `id` FROM {items} ORDER BY `id`";
+    $ids = [];
+    foreach (db::query($sql)->execute() as $row) {
+      $ids[] = $row->id;
+    }
+    $result = db::query($sql)->execute();
+    $this->assert_true(count($ids) > 1);
+    $this->assert_same($ids[1], $result[1]->id);
+    $this->assert_same($ids[0], $result[0]->id);
+  }
 }
 
 class Database_Mock extends Database {
