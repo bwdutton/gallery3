@@ -26,9 +26,10 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        php-versions: ['8.2', '8.3']
-#        php-versions: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        php-versions: ['8.2', '8.3', '8.4', '8.5']
     env:
+      extensions: mbstring, gd, mysql, xml
+      key: cache-v1
       DB_DATABASE: gallery3
       DB_USER: root
       DB_PASSWORD: root
@@ -49,6 +50,21 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Setup cache environment
+        id: extcache
+        uses: shivammathur/cache-extensions@v1
+        with:
+          php-version: ${{ matrix.php-versions }}
+          extensions: ${{ env.extensions }}
+          key: ${{ env.key }}
+
+      - name: Cache extensions
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.extcache.outputs.dir }}
+          key: ${{ steps.extcache.outputs.key }}
+          restore-keys: ${{ steps.extcache.outputs.key }}
+
       - name: Set up MySQL
         run: |
           mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' -h ${{ env.DB_HOST }} --port ${{ env.DB_PORT }} -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
@@ -57,7 +73,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-versions }}
-          extensions: mbstring, gd, mysql, xml
+          extensions: ${{ env.extensions }}
           ini-values: post_max_size=256M, max_execution_time=180
           tools: composer:v2
 
