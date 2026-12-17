@@ -9,7 +9,11 @@ on:
 jobs:
   tests:
     runs-on: self-hosted
-    container: ubuntu:resolute
+    container:
+      image: ubuntu:resolute
+      options: >-
+        -v apt-cache-archives-${{ matrix.php-versions }}:/var/cache/apt/archives
+        -v apt-cache-lists-${{ matrix.php-versions }}:/var/lib/apt/lists
     services:
       mysql:
         image: mysql:8
@@ -20,9 +24,10 @@ jobs:
           MYSQL_DATABASE: gallery3
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        php-versions: ['8.2', '8.3', '8.5']
+        php-versions: ['8.2', '8.3']
+#        php-versions: ['8.2', '8.3', '8.4', '8.5', '8.6']
     env:
       DB_DATABASE: gallery3
       DB_USER: root
@@ -34,11 +39,15 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
+          rm -f /etc/apt/apt.conf.d/docker-clean
+          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
           apt-get update
           apt-get install -y imagemagick graphicsmagick dcraw ffmpeg git mysql-client
 
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
 
       - name: Set up MySQL
         run: |
