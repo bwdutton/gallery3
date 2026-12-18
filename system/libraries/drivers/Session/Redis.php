@@ -2,8 +2,6 @@
 /**
  * Session redis driver.
  *
- * $Id: Database.php 4729 2009-12-29 20:35:19Z isaiah $
- *
  * @package    Kohana
  * @author     Kohana Team
  * @copyright  (c) 2007-2009 Kohana Team
@@ -11,8 +9,17 @@
  */
 class Session_Redis_Driver implements Session_Driver {
 
+	// Configuration
+	protected $config;
+
+	// Redis backend
+	protected $backend;
+
 	// Encryption
 	protected $encrypt;
+
+	// Key prefix
+	protected $prefix = '';
 
 	public function __construct()
 	{
@@ -26,37 +33,77 @@ class Session_Redis_Driver implements Session_Driver {
 		}
 
 		if ( ! extension_loaded('redis'))
-			throw new Exception('The redis PHP extension must be loaded to use this driver.');
+			throw new Kohana_Exception('The redis PHP extension must be loaded to use this driver.');
+
+		if (empty($this->config['server']) || ! is_array($this->config['server']))
+			throw new Kohana_Exception('Define the "server" settings in your session config');
+
+		if (empty($this->config['server']['host']))
+			throw new Kohana_Exception('Missing Redis host');
+
+		if (isset($this->config['server']['prefix']))
+		{
+			$this->prefix = (string) $this->config['server']['prefix'];
+		}
 
 		$this->backend = new Redis;
-
-		if (empty($this->config['server'])) throw new Cache_Exception('Define the "server" settings in your session config');
-
-		$server = $this->config['server'];
-
-		if (empty($server['host'])) throw new Cache_Exception('Missing Redis host');
-		$method = !empty($server['persistent']) ? 'pconnect' : 'connect';
-
-		if (empty($server['port']))
-		{
-			$this->backend->$method($server['host'], $server['port']);
-		}
-		else
-		{
-			$this->backend->$method($server['host']);
-		}
+		$this->connect();
 
 		Kohana_Log::add('debug', 'Session Redis Driver Initialized');
 	}
 
+	protected function connect()
+	{
+		$server = $this->config['server'];
+		$method = ! empty($server['persistent']) ? 'pconnect' : 'connect';
+
+		if ( ! empty($server['port']))
+		{
+			$connected = isset($server['timeout'])
+				? $this->backend->$method($server['host'], (int) $server['port'], (float) $server['timeout'])
+				: $this->backend->$method($server['host'], (int) $server['port']);
+		}
+		else
+		{
+			$connected = $this->backend->$method($server['host']);
+		}
+
+		if ( ! $connected)
+		{
+			throw new Kohana_Exception('Unable to connect to Redis server at :host:', [':host:' => $server['host']]);
+		}
+
+		$auth = $server['auth'] ?? ($server['password'] ?? NULL);
+		if ( ! empty($auth))
+		{
+			if ( ! $this->backend->auth($auth))
+			{
+				throw new Kohana_Exception('Redis authentication failed');
+			}
+		}
+
+		if (isset($server['database']))
+		{
+			if ( ! $this->backend->select((int) $server['database']))
+			{
+				throw new Kohana_Exception('Unable to select Redis database :db:', [':db:' => (int) $server['database']]);
+			}
+		}
+	}
+
 	public function open($path, $name)
 	{
+		if ( ! $this->backend->isConnected())
+		{
+			$this->connect();
+		}
+
 		return TRUE;
 	}
 
 	public function close()
 	{
-		if (empty($this->config['server']['persistent']))
+		if (empty($this->config['server']['persistent']) && $this->backend->isConnected())
 		{
 			$this->backend->close();
 		}
@@ -66,14 +113,16 @@ class Session_Redis_Driver implements Session_Driver {
 
 	public function read($id)
 	{
-		$data = $this->backend->get($id);
+		$data = $this->backend->get($this->prefix . $id);
 
-		if (!strlen($data))
+		if ( ! is_string($data) || $data === '')
 		{
 			return '';
 		}
 
-		return ($this->encrypt === NULL) ? base64_decode($data) : $this->encrypt->decode($data);
+		$decoded = ($this->encrypt === NULL) ? base64_decode($data, TRUE) : $this->encrypt->decode($data);
+
+		return is_string($decoded) ? $decoded : '';
 	}
 
 	public function write($id, $data)
@@ -81,26 +130,30 @@ class Session_Redis_Driver implements Session_Driver {
 		if ( ! Session::$should_save)
 			return TRUE;
 
-		$this->backend->setEx(
-			$id,
-			ini_get('session.gc_maxlifetime'),
+		$ttl = (int) ini_get('session.gc_maxlifetime');
+		if ($ttl <= 0)
+		{
+			$ttl = empty($this->config['expiration']) ? 86400 : (int) $this->config['expiration'];
+		}
+
+		return (bool) $this->backend->setEx(
+			$this->prefix . $id,
+			$ttl,
 			($this->encrypt === NULL) ? base64_encode($data) : $this->encrypt->encode($data)
 		);
-
-		return TRUE;
 	}
 
 	public function destroy($id)
 	{
-		$this->backend->del($id);
+		$this->backend->del($this->prefix . $id);
 
 		return TRUE;
 	}
 
 	public function regenerate()
 	{
-		// Generate a new session id
-		session_regenerate_id();
+		// Generate a new session id and delete the old session
+		session_regenerate_id(TRUE);
 
 		// Return new session id
 		return session_id();
@@ -108,8 +161,7 @@ class Session_Redis_Driver implements Session_Driver {
 
 	public function gc($maxlifetime)
 	{
-		// Delete all expired sessions
-
+		// Redis handles expiration automatically via TTL
 		return TRUE;
 	}
 
