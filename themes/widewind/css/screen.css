@@ -1070,3 +1070,98 @@ div#g-action-status {
 .ac_loading {
   background: white url('../images/loading-small.gif') right center no-repeat !important;
 }
+
+/** *******************************************************************
+ *  9) Responsive layout
+ *
+ *  Shared grid rules live in lib/gallery.responsive.css
+ *********************************************************************/
+
+@media screen and (max-width: 974px) {
+  #g-content {
+    padding: 0 10px;
+  }
+
+  #g-content #g-album-grid .g-item {
+    padding: .6em 4px;
+  }
+
+  #g-item img.g-resize,
+  #g-item #g-photo img {
+    height: auto;
+    max-width: 100%;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  #g-banner {
+    min-height: 0;
+    padding: .8em 10px;
+  }
+
+  #g-banner #g-quick-search-form {
+    clear: both;
+    float: none;
+    margin-top: .5em;
+  }
+
+  #g-banner #g-quick-search-form ul {
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+  }
+
+  #g-banner #g-quick-search-form li:first-child {
+    -webkit-box-flex: 1;
+    -ms-flex: 1;
+    flex: 1;
+  }
+
+  #g-banner #g-quick-search-form input[type='text'] {
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  #g-site-menu {
+    clear: both;
+    margin-top: .8em;
+    position: static;
+  }
+
+  .g-breadcrumbs {
+    padding: 0 10px;
+  }
+
+  .g-breadcrumbs li {
+    padding-top: .5em;
+    padding-bottom: .5em;
+  }
+
+  #g-content {
+    margin-right: 0;
+    padding: 0 10px;
+  }
+
+  #g-sidebar {
+    padding: 0 10px;
+  }
+
+  #g-footer {
+    padding: 10px;
+  }
+
+  /* Two thumbnails per row; overrides the per-album width set in page.html.php */
+  body .g-view #g-content #g-album-grid .g-item {
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    padding: .6em 4px;
+    width: 50%;
+  }
+
+  .g-paginator li {
+    font-size: .9em;
+  }
+}
