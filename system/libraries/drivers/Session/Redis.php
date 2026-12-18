@@ -65,7 +65,8 @@ class Session_Redis_Driver implements Session_Driver {
 		}
 		elseif (isset($server['timeout']))
 		{
-			$default_port = str_starts_with($server['host'], '/') ? -1 : 6379;
+			$is_socket = str_starts_with($server['host'], '/') || str_starts_with($server['host'], 'unix://');
+			$default_port = $is_socket ? -1 : 6379;
 			$connected = $this->backend->$method($server['host'], $default_port, (float) $server['timeout']);
 		}
 		else
@@ -79,7 +80,7 @@ class Session_Redis_Driver implements Session_Driver {
 		}
 
 		$auth = $server['auth'] ?? ($server['password'] ?? NULL);
-		if ($auth !== NULL && $auth !== '' && $auth !== [])
+		if ($auth !== NULL && $auth !== FALSE && $auth !== '' && $auth !== [])
 		{
 			if ( ! $this->backend->auth($auth))
 			{
