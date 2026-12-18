@@ -63,6 +63,11 @@ class Session_Redis_Driver implements Session_Driver {
 				? $this->backend->$method($server['host'], (int) $server['port'], (float) $server['timeout'])
 				: $this->backend->$method($server['host'], (int) $server['port']);
 		}
+		elseif (isset($server['timeout']))
+		{
+			$default_port = str_starts_with($server['host'], '/') ? -1 : 6379;
+			$connected = $this->backend->$method($server['host'], $default_port, (float) $server['timeout']);
+		}
 		else
 		{
 			$connected = $this->backend->$method($server['host']);
