@@ -74,7 +74,7 @@ class Session_Redis_Driver implements Session_Driver {
 		}
 
 		$auth = $server['auth'] ?? ($server['password'] ?? NULL);
-		if ( ! empty($auth))
+		if ($auth !== NULL && $auth !== '' && $auth !== [])
 		{
 			if ( ! $this->backend->auth($auth))
 			{
