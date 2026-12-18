@@ -23,7 +23,7 @@
  * it's a ORM validation exception.
  */
 class G2_Import_Exception extends Exception {
-  public function __construct($message, Exception $previous=null, $additional_messages=null) {
+  public function __construct($message, ?Exception $previous=null, $additional_messages=null) {
     if ($additional_messages) {
       $message .= "\n" . implode("\n", $additional_messages);
     }

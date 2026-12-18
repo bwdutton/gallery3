@@ -169,7 +169,17 @@ class Session_Core {
 				}
 
 				public function gc(int $max_lifetime): int|false {
-					return $this->driver->gc($max_lifetime);
+					$result = $this->driver->gc($max_lifetime);
+					return is_bool($result) ? ($result ? 1 : false) : $result;
+				}
+
+				public function create_sid(): string {
+					return bin2hex(random_bytes(16));
+				}
+
+				public function validateId(string $id): bool {
+					$data = $this->driver->read($id);
+					return is_string($data) && $data !== '';
 				}
 			};
 

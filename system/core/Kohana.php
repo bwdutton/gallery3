@@ -299,7 +299,7 @@ abstract class Kohana_Core {
 			Benchmark::start(SYSTEM_BENCHMARK.'_controller_execution');
 
 			// Execute the controller method
-			$method->invokeArgs($controller, $arguments);
+			$method->invokeArgs($method->isStatic() ? NULL : $controller, $arguments);
 
 			// Controller method has been executed
 			Event::run('system.post_controller');
