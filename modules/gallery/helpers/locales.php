@@ -117,7 +117,11 @@ class locales_Core {
     $l["vi_VN"] = "Tiếng Việt";               // Vietnamese
     $l["zh_CN"] = "简体中文";                  // Chinese (CN)
     $l["zh_TW"] = "繁體中文";                  // Chinese (TW)
-    asort($l, SORT_LOCALE_STRING);
+    if (class_exists("Collator") && ($collator = Collator::create(setlocale(LC_COLLATE, "0") ?: "root"))) {
+      $collator->asort($l);
+    } else {
+      asort($l, SORT_STRING);
+    }
     self::$locales = $l;
 
     // Language subtag to (default) locale mapping
