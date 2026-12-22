@@ -6,7 +6,70 @@ on:
       - master
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  lint:
+    runs-on: self-hosted
+    container:
+      image: ubuntu:resolute
+      options: >-
+        -v apt-cache-archives-lint:/var/cache/apt/archives
+        -v apt-cache-lists-lint:/var/lib/apt/lists
+    steps:
+      - name: Install OS packages
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          rm -f /etc/apt/apt.conf.d/docker-clean
+          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
+          apt-get update
+          apt-get install -y --no-install-recommends git unzip
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml
+          tools: composer:v2
+
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ steps.composer-cache.outputs.dir }}
+            ~/.cache
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --ignore-platform-reqs
+
+      - name: Cache phpcs results
+        uses: actions/cache@v6
+        with:
+          path: .phpcs-cache
+          key: phpcs-lint-${{ github.sha }}
+          restore-keys: |
+            phpcs-lint-
+
+      - name: linter
+        run: bin/linter.sh
+
+      - name: phpcs
+        run: bin/phpcs.sh
+
   tests:
     runs-on: self-hosted
     container:
@@ -22,11 +85,11 @@ jobs:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: gallery3
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=10 --health-start-period=10s
     strategy:
       fail-fast: true
       matrix:
-        php-versions: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        php-versions: ${{ github.event_name == 'pull_request' && fromJSON('["8.2", "8.5"]') || fromJSON('["8.2", "8.3", "8.4", "8.5", "8.6"]') }}
     env:
       extensions: mbstring, gd, mysql, xml
       key: cache-v1
@@ -43,7 +106,7 @@ jobs:
           rm -f /etc/apt/apt.conf.d/docker-clean
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
           apt-get update
-          apt-get install -y imagemagick graphicsmagick dcraw ffmpeg git mysql-client
+          apt-get install -y --no-install-recommends imagemagick graphicsmagick dcraw ffmpeg git mysql-client
 
       - name: Checkout
         uses: actions/checkout@v7
@@ -94,12 +157,6 @@ jobs:
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
-
-      - name: linter
-        run: bin/linter.sh
-
-      - name: phpcs
-        run: bin/phpcs.sh
 
       - name: install db
         run: php ./installer/index.php
