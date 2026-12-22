@@ -10,3 +10,4 @@ Vagrantfile
 .vagrant
 
 *.swp
+.phpcs-cache

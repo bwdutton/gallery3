@@ -1,3 +1,3 @@
 #!/bin/sh
 
-vendor/bin/phpcs -s
+vendor/bin/phpcs -s --cache=.phpcs-cache
