@@ -26,7 +26,7 @@ jobs:
           rm -f /etc/apt/apt.conf.d/docker-clean
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
           apt-get update
-          apt-get install -y --no-install-recommends git unzip
+          apt-get install -y --no-install-recommends ca-certificates git unzip
 
       - name: Checkout
         uses: actions/checkout@v7
@@ -106,7 +106,7 @@ jobs:
           rm -f /etc/apt/apt.conf.d/docker-clean
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
           apt-get update
-          apt-get install -y --no-install-recommends imagemagick graphicsmagick dcraw ffmpeg git mysql-client
+          apt-get install -y --no-install-recommends ca-certificates imagemagick graphicsmagick dcraw ffmpeg git mysql-client
 
       - name: Checkout
         uses: actions/checkout@v7
