@@ -1,0 +1,7 @@
+name = "Zip Upload"
+description = "Add a whole zip file of photos in the Add photos window; folders in the zip become albums"
+version = 1
+author_name = "blueangelcpt"
+author_url = "https://github.com/blueangelcpt"
+info_url = ""
+discuss_url = ""
