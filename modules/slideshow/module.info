@@ -1,0 +1,7 @@
+name = "Slideshow"
+description = "View an album's photos as a full-window slideshow"
+version = 3
+author_name = "blueangelcpt"
+author_url = "https://github.com/blueangelcpt"
+info_url = ""
+discuss_url = ""
