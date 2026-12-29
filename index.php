@@ -33,6 +33,7 @@ if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
 // We'll log this once the logging system is initialized (in the gallery_event::gallery_ready).
 if (!ini_get("date.timezone")) {
   ini_set("date.timezone", "UTC");
+  define("TIMEZONE_FALLBACK", true);
 }
 
 // Suppress errors.  For information on how to debug Gallery 3, see:

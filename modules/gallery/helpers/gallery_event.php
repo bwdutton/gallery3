@@ -23,11 +23,13 @@ class gallery_event_Core {
    * Initialization.
    */
   public static function gallery_ready() {
-    if (!get_cfg_var("date.timezone")) {
+    // Check what index.php found, not get_cfg_var(): that only sees php.ini and misses a timezone
+    // set in .user.ini, a PHP-FPM pool (php_value) or Apache (php_value).
+    if (defined("TIMEZONE_FALLBACK")) {
       if (!(random_int(0, mt_getrandmax()) % 4)) {
         Kohana_Log::add("error", "date.timezone setting not detected in " .
                         get_cfg_var("cfg_file_path") . " falling back to UTC.  " .
-                        "Consult http://php.net/manual/function.get-cfg-var.php for help.");
+                        "Consult https://www.php.net/manual/datetime.configuration.php for help.");
       }
     }
 
