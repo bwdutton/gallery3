@@ -30,11 +30,19 @@ class slideshow_event_Core {
   }
 
   public static function photo_menu($menu, $theme) {
-    $photo = $theme->item();
+    self::_item_menu($menu, $theme->item());
+  }
+
+  public static function movie_menu($menu, $theme) {
+    self::_item_menu($menu, $theme->item());
+  }
+
+  /** On a photo's or movie's page: the slideshow of its album, starting with it. */
+  private static function _item_menu($menu, $item) {
     $menu->append(Menu::factory("link")
                   ->id("slideshow")
                   ->label(t("View slideshow"))
-                  ->url(url::site("slideshow/album/{$photo->parent_id}/{$photo->id}"))
+                  ->url(url::site("slideshow/album/{$item->parent_id}/{$item->id}"))
                   ->css_id("g-slideshow-link"));
   }
 }

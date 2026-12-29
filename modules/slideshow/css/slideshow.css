@@ -11,6 +11,7 @@ html, body.g-slideshow-body {
   font: 13px/1.4 "Lucida Grande", "Lucida Sans", Arial, sans-serif;
 }
 #g-slideshow {
+  scrollbar-color: #aaa #595959;
   position: fixed;
   top: 0; right: 0; bottom: 0; left: 0;
   display: flex;
@@ -69,6 +70,14 @@ html, body.g-slideshow-body {
   transition: opacity 0.25s;
 }
 #g-slideshow-img.g-slideshow-loading { opacity: 0.35; }
+#g-slideshow-video {
+  position: absolute;
+  top: 8px; right: 8px; bottom: 8px; left: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  background: #000;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
 #g-slideshow-movie {
   position: absolute;
   left: 50%; top: 50%;
@@ -99,6 +108,7 @@ html, body.g-slideshow-body {
 #g-slideshow-next-area { right: 0; text-align: right; padding-right: 16px; }
 .g-slideshow-area:hover, .g-slideshow-area:focus { opacity: 0.85; outline: none; }
 .g-slideshow-area[disabled] { display: none; }
+#g-slideshow.g-slideshow-video-shown .g-slideshow-area { bottom: 56px; }
 
 /* The bar under the photo: controls, title and count */
 #g-slideshow-bar {

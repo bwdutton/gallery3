@@ -1,6 +1,6 @@
 <?php defined("SYSPATH") or die("No direct script access.") ?>
 <!DOCTYPE html>
-<html>
+<html lang="<?= html::clean_attribute(str_replace("_", "-", Gallery_I18n::instance()->locale())) ?>" dir="<?= html::clean_attribute(locales::is_rtl() ? "rtl" : "ltr") ?>">
   <head>
     <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -20,6 +20,8 @@
           <img id="g-slideshow-img" src="<?= html::clean_attribute($items[$start]["r"][0]) ?>"
                alt="<?= html::clean_attribute($items[$start]["t"]) ?>" />
         </a>
+        <video id="g-slideshow-video" class="g-slideshow-hidden" controls="controls"
+               playsinline="playsinline" preload="metadata"></video>
         <span id="g-slideshow-movie" class="g-slideshow-hidden"><?= t("Play video") ?></span>
         <button type="button" id="g-slideshow-prev-area" class="g-slideshow-area"
                 title="<?= t("Previous photo")->for_html_attr() ?>">&lsaquo;</button>
@@ -74,7 +76,7 @@
       var G_SLIDESHOW = {
         items: <?= json_encode($items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
         start: <?= json_encode((int)$start) ?>,
-        albumUrl: <?= json_encode(url::site($album->relative_url())) ?>,
+        albumUrl: <?= json_encode(url::site($album->relative_url()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>,
         msgOf: <?= t("%n of %count", ["n" => "{n}", "count" => "{count}"])->for_js() ?>
       };
     </script>

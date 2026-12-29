@@ -1,7 +1,8 @@
 /**
  * Slideshow module: a full-window slideshow of an album's photos.
  * One large photo, a strip of thumbnails, previous/next, and a slideshow that starts by itself
- * (unless the visitor's system asks for reduced motion).
+ * (unless the visitor's system asks for reduced motion).  Movies play in place (if the visitor may
+ * see the file); the slideshow moves on when one ends.
  * Keys: left/right arrow, Home/End, space to start or pause, Esc to close. Swipe on phones.
  * The address ends in #n for photo n, so a link can open a given photo.
  * Delay, order and "larger" are remembered in the browser (localStorage).
@@ -23,7 +24,8 @@
       prev: $("g-slideshow-prev"), next: $("g-slideshow-next"),
       prevArea: $("g-slideshow-prev-area"), nextArea: $("g-slideshow-next-area"),
       delay: $("g-slideshow-delay"), order: $("g-slideshow-order"),
-      thumbs: $("g-slideshow-thumbs"), stage: $("g-slideshow-stage"), close: $("g-slideshow-close")
+      thumbs: $("g-slideshow-thumbs"), stage: $("g-slideshow-stage"), close: $("g-slideshow-close"),
+      root: $("g-slideshow"), video: $("g-slideshow-video")
     };
 
     var state = {
@@ -132,24 +134,36 @@
       }
     }
 
-    function show(i, fromTimer) {
+    function show(i) {
       if (i < 0 || i >= items.length) { return; }
       var item = items[i], src = source(item), token = ++state.loadToken;
       var prevIndex = state.index;
       state.index = i;
 
-      el.img.className = "g-slideshow-loading";
-      el.img.onload = function() {
-        if (token !== state.loadToken) { return; }
-        fit();
-        el.img.className = "";
-        schedule();
-      };
-      el.img.onerror = el.img.onload;
-      el.img.src = src[0];
-      el.img.alt = item.t;
-      if (el.img.complete && el.img.naturalWidth) {
-        el.img.onload();         // already loaded (the page's first photo, or from the cache)
+      // The last photo's timer goes now: this one starts its own once it has loaded.
+      clearTimeout(state.timer);
+      stopVideo();
+      el.root.className = item.v ? "g-slideshow-video-shown" : "";
+      el.link.className = item.v ? "g-slideshow-hidden" : "";
+      el.video.className = item.v ? "" : "g-slideshow-hidden";
+      if (item.v) {
+        el.video.poster = item.r[0];
+        el.video.src = item.v[0];
+        if (state.playing) { playVideo(); }
+      } else {
+        el.img.className = "g-slideshow-loading";
+        el.img.onload = function() {
+          if (token !== state.loadToken) { return; }
+          fit();
+          el.img.className = "";
+          schedule();
+        };
+        el.img.onerror = el.img.onload;
+        el.img.src = src[0];
+        el.img.alt = item.t;
+        if (el.img.complete && el.img.naturalWidth) {
+          el.img.onload();       // already loaded (the page's first photo, or from the cache)
+        }
       }
 
       el.link.href = item.u;
@@ -159,8 +173,8 @@
       el.title.textContent = item.t;
       el.desc.innerHTML = item.d;              // purified by Gallery (helpers/slideshow.php)
       el.desc.style.display = item.d ? "" : "none";
-      el.movie.className = item.m ? "" : "g-slideshow-hidden";
-      el.count.textContent = cfg.msgOf.replace("{n}", i + 1).replace("{count}", items.length);
+      el.movie.className = item.m && !item.v ? "" : "g-slideshow-hidden";
+      el.count.textContent = cfg.msgOf.split("{n}").join(i + 1).split("{count}").join(items.length);
 
       var canLarger = !!(item.f && item.f[1] > item.r[1]);
       el.size.className = canLarger ? "" : "g-slideshow-hidden";
@@ -181,21 +195,46 @@
         history.replaceState(null, "", "#" + (i + 1));
       }
       preload(state.playing ? slideNext(i) : i + 1);
-      if (!fromTimer) { clearTimeout(state.timer); }
+    }
+
+    // ---- movies ----
+    function stopVideo() {
+      if (el.video.getAttribute("src")) {
+        el.video.pause();
+        el.video.removeAttribute("src");
+        el.video.load();
+      }
+    }
+
+    // Play the movie on the stage.  Browsers may refuse sound without a click on this page: then
+    // it plays muted, and the visitor can turn the sound on in its controls.
+    function playVideo() {
+      var p = el.video.play();
+      if (p && p.catch) {
+        p.catch(function() {
+          if (!el.video.getAttribute("src") || el.video.muted) { return; }
+          el.video.muted = true;
+          var q = el.video.play();
+          if (q && q.catch) { q.catch(function() { }); }
+        });
+      }
     }
 
     // ---- slideshow ----
+    function advance() {
+      var n = slideNext(state.index);
+      if (n < 0) {
+        setPlaying(false);     // stop at the end
+      } else {
+        show(n);
+      }
+    }
+
+    // The next photo after the delay.  A movie instead moves on when it ends.
     function schedule() {
       clearTimeout(state.timer);
-      if (!state.playing) { return; }
-      state.timer = setTimeout(function() {
-        var n = slideNext(state.index);
-        if (n < 0) {
-          setPlaying(false);     // stop at the end
-        } else {
-          show(n, true);
-        }
-      }, state.delay * 1000);
+      if (!state.playing || items[state.index].v) { return; }
+      state.timer = setTimeout(advance, state.delay * 1000);
     }
 
     function setPlaying(on) {
@@ -204,9 +243,13 @@
       el.play.title = el.play.getAttribute(on ? "data-pause" : "data-play");
       if (on) {
         if (state.order === 0) { shuffle(state.index); }
-        if (slideNext(state.index) < 0) {
+        if (slideNext(state.index) < 0 && !(items[state.index].v && !el.video.ended)) {
           // At the end: start again from the beginning (or the end, going backward).
           show(state.order < 0 ? items.length - 1 : (state.order === 0 ? state.random[0] : 0));
+          return;
+        }
+        if (items[state.index].v) {
+          if (el.video.ended) { advance(); } else { playVideo(); }
           return;
         }
         schedule();
@@ -227,8 +270,17 @@
 
     on(el.prev, "click", function() { step(-1); });
     on(el.next, "click", function() { step(1); });
-    on(el.prevArea, "click", function() { step(-1); });
-    on(el.nextArea, "click", function() { step(1); });
+    // A swipe that ends over one of these must not step a second time.
+    on(el.prevArea, "click", function() { if (!swipe.moved) { step(-1); } });
+    on(el.nextArea, "click", function() { if (!swipe.moved) { step(1); } });
+    on(el.video, "ended", function() { if (state.playing) { advance(); } });
+    on(el.video, "error", function() {
+      // A movie that can't play doesn't stop the slideshow.
+      if (state.playing && el.video.getAttribute("src")) {
+        clearTimeout(state.timer);
+        state.timer = setTimeout(advance, state.delay * 1000);
+      }
+    });
     on(el.play, "click", function() { setPlaying(!state.playing); });
 
     on(el.delay, "change", function() {
@@ -273,7 +325,11 @@
       if (e.ctrlKey || e.altKey || e.metaKey || t === "INPUT" || t === "SELECT" || t === "TEXTAREA") {
         return;
       }
-      switch (e.key || e.keyCode) {
+      var key = e.key || e.keyCode;
+      if (t === "VIDEO" && key !== "Escape" && key !== "Esc" && key !== 27) {
+        return;                  // the movie's own keys: space to pause, arrows to seek
+      }
+      switch (key) {
         case "ArrowLeft": case 37: step(-1); break;
         case "ArrowRight": case 39: step(1); break;
         case "Home": case 36: show(0); break;

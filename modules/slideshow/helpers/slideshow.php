@@ -29,7 +29,8 @@ class slideshow_Core {
    * order, for the slideshow script:
    *   id, t: title (plain text), d: description (purified HTML, "" if it only repeats the title),
    *   u: the item's page, th: thumbnail [url, width, height], r: resize [url, width, height],
-   *   f: full size [url, width, height] if the user may see it, m: 1 for a movie.
+   *   f: full size [url, width, height] if the user may see it, m: 1 for a movie,
+   *   v: for a movie the user may see in full, the movie [url, width, height].
    */
   public static function items($album) {
     $data = [];
@@ -47,9 +48,13 @@ class slideshow_Core {
           $entry["f"] = [$child->file_url(), (int)$child->width, (int)$child->height];
         }
       } else {
-        // A movie: the slideshow shows its thumbnail, with a link to play it on its own page.
+        // A movie plays in the slideshow if the user may see the file (like a full-size photo,
+        // it is served only with view_full); otherwise its thumbnail links to its own page.
         $entry["m"] = 1;
         $entry["r"] = $entry["th"];
+        if (access::can("view_full", $child)) {
+          $entry["v"] = [$child->file_url(), (int)$child->width, (int)$child->height];
+        }
       }
       $data[] = $entry;
     }
