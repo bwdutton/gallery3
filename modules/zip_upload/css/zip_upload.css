@@ -1,0 +1,50 @@
+/* Zip Upload: the zip's tile in the Add photos window, its progress, and the report. */
+.dropzone .dz-preview.zu-zip .dz-image {
+  background: #e9e4d8;
+}
+.dropzone .dz-preview.zu-zip .dz-image::after {
+  content: "ZIP";
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: bold 15px/1.2 sans-serif;
+  letter-spacing: 0.12em;
+  color: #5a5040;
+}
+.dropzone .dz-preview .zu-status {
+  width: 120px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  color: #333;
+}
+#zu-report {
+  margin: 0.8em 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#zu-report .zu-report-item {
+  margin: 0 0 0.6em;
+  padding: 0.5em 0.7em;
+  border-left: 3px solid #8a7a55;
+  background: #f6f3ec;
+  color: #222;
+}
+#zu-report .zu-list {
+  margin: 0.3em 0 0;
+}
+#zu-report .zu-list summary {
+  cursor: pointer;
+}
+#zu-report .zu-list ul {
+  margin: 0.3em 0 0 1.4em;
+  padding: 0;
+  max-height: 10em;
+  overflow: auto;
+}
+#g-upload-done.ui-state-disabled {
+  cursor: not-allowed;
+}
