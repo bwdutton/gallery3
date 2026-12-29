@@ -71,7 +71,11 @@ class G2_Controller extends Controller {
           $where[] = ["g2_url", "LIKE", "%" . Database::escape_for_like("g2_view=$view") . "%"];
         } // else: Assuming that the first search hit is sufficiently good.
       } else if ($path) {
-        $where = [["g2_url", "IN", [$path, str_replace(" ", "+", $path)]]];
+        // Gallery 2 urlencode()d its paths except for the slashes, so a "#", "&", "(" or an
+        // accented letter in an album or photo name is stored encoded in g2_url.
+        $g2_path = str_replace("%2F", "/", urlencode($path));
+        $where = [["g2_url", "IN", array_values(array_unique(
+          [$path, str_replace(" ", "+", $path), $g2_path]))]];
       } else {
         throw new Kohana_404_Exception();
       }
