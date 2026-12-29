@@ -14,10 +14,12 @@ jobs:
   lint:
     runs-on: self-hosted
     container:
-      image: ubuntu:resolute
+      image: php:8.4
       options: >-
         -v apt-cache-archives-lint:/var/cache/apt/archives
         -v apt-cache-lists-lint:/var/lib/apt/lists
+    env:
+      COMPOSER_ALLOW_SUPERUSER: 1
     steps:
       - name: Install OS packages
         env:
@@ -33,12 +35,13 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, xml
-          tools: composer:v2
+      - name: Install Composer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
 
       - name: Get composer cache directory
         id: composer-cache
@@ -73,7 +76,7 @@ jobs:
   tests:
     runs-on: self-hosted
     container:
-      image: ubuntu:resolute
+      image: php:${{ matrix.php-versions }}
       options: >-
         -v apt-cache-archives-${{ matrix.php-versions }}:/var/cache/apt/archives
         -v apt-cache-lists-${{ matrix.php-versions }}:/var/lib/apt/lists
@@ -91,8 +94,7 @@ jobs:
       matrix:
         php-versions: ${{ github.event_name == 'pull_request' && fromJSON('["8.2", "8.5"]') || fromJSON('["8.2", "8.3", "8.4", "8.5", "8.6"]') }}
     env:
-      extensions: mbstring, gd, mysql, xml
-      key: cache-v1
+      COMPOSER_ALLOW_SUPERUSER: 1
       DB_DATABASE: gallery3
       DB_USER: root
       DB_PASSWORD: root
@@ -106,39 +108,27 @@ jobs:
           rm -f /etc/apt/apt.conf.d/docker-clean
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates imagemagick graphicsmagick dcraw ffmpeg git mysql-client
+          apt-get install -y --no-install-recommends ca-certificates imagemagick graphicsmagick dcraw ffmpeg git mariadb-client unzip libjpeg62-turbo-dev libpng-dev libfreetype6-dev
 
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - name: Setup cache environment
-        id: extcache
-        uses: shivammathur/cache-extensions@v1
-        with:
-          php-version: ${{ matrix.php-versions }}
-          extensions: ${{ env.extensions }}
-          key: ${{ env.key }}
-
-      - name: Cache extensions
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.extcache.outputs.dir }}
-          key: ${{ steps.extcache.outputs.key }}
-          restore-keys: ${{ steps.extcache.outputs.key }}
-
       - name: Set up MySQL
         run: |
-          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' -h ${{ env.DB_HOST }} --port ${{ env.DB_PORT }} -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
+          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' --skip-ssl -h ${{ env.DB_HOST }} --port ${{ env.DB_PORT }} -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php-versions }}
-          extensions: ${{ env.extensions }}
-          ini-values: post_max_size=256M, max_execution_time=180
-          tools: composer:v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          docker-php-ext-configure gd --with-jpeg --with-freetype
+          docker-php-ext-install -j"$(nproc)" gd exif mysqli pdo_mysql
+          printf 'post_max_size=256M\nmax_execution_time=180\n' > /usr/local/etc/php/conf.d/ci.ini
+          curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
 
       - name: Get composer cache directory
         id: composer-cache
