@@ -469,6 +469,15 @@ class g2_import_Core {
 
       g2_import::set_album_values($album, $g2_album);
 
+      // A top-level album can't have the same slug as a controller (eg: "users" or "tags"); the
+      // item model rejects it as "reserved" and the album and everything in it would be lost.
+      if ($album->parent_id == 1) {
+        $slug = item::convert_filename_to_slug(pathinfo($album->name, PATHINFO_FILENAME));
+        if (Kohana::auto_load("{$slug}_Controller")) {
+          $album->slug = "$slug-album";
+        }
+      }
+
       try {
         $album->save();
       } catch (Exception $e) {
