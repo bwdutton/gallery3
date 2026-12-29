@@ -774,6 +774,11 @@ class g2_import_Core {
    * This function undoes that encoding.
    */
   private static function _decode_html_special_chars($value) {
+    // Some Gallery 2 titles (eg: made from file names uploaded from Windows) are Windows-1252
+    // rather than UTF-8.  MySQL refuses those, so the item would not be imported.
+    if (is_string($value) && !mb_check_encoding($value, "UTF-8")) {
+      $value = mb_convert_encoding($value, "UTF-8", "Windows-1252");
+    }
     return str_replace(["&amp;", "&quot;", "&lt;", "&gt;"],
                        ["&", "\"", "<", ">"], $value);
   }
