@@ -427,6 +427,14 @@ class Zip_Upload_Controller extends Controller {
       $folder->owner_id = identity::active_user()->id;
       $folder->sort_order = $parent->sort_order;
       $folder->sort_column = $parent->sort_column;
+      // A top-level album can't take the slug of one of Gallery's pages ("movies", "tags"...):
+      // the item model refuses it as reserved, and every photo in the folder would fail.
+      if ($parent->id == item::root()->id) {
+        $slug = item::convert_filename_to_slug($name);
+        if (Kohana::auto_load("{$slug}_Controller")) {
+          $folder->slug = "$slug-album";
+        }
+      }
       $folder->save();
       $job["new_albums"]++;
     }
