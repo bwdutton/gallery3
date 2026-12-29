@@ -36,7 +36,12 @@ jobs:
           fetch-depth: 1
 
       - name: Install Composer
-        run: curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
 
       - name: Get composer cache directory
         id: composer-cache
@@ -112,14 +117,18 @@ jobs:
 
       - name: Set up MySQL
         run: |
-          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' -h ${{ env.DB_HOST }} --port ${{ env.DB_PORT }} -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
+          mysql -e 'CREATE DATABASE ${{ env.DB_DATABASE }}_test;' --skip-ssl -h ${{ env.DB_HOST }} --port ${{ env.DB_PORT }} -u${{ env.DB_USER }} -p${{ env.DB_PASSWORD }}
 
       - name: Setup PHP
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           docker-php-ext-configure gd --with-jpeg --with-freetype
-          docker-php-ext-install -j"$(nproc)" gd mysqli pdo_mysql
+          docker-php-ext-install -j"$(nproc)" gd exif mysqli pdo_mysql
           printf 'post_max_size=256M\nmax_execution_time=180\n' > /usr/local/etc/php/conf.d/ci.ini
           curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
 
       - name: Get composer cache directory
         id: composer-cache
