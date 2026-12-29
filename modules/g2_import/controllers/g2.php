@@ -45,11 +45,27 @@ class G2_Controller extends Controller {
         $tag_name = $input->get("g2_tagName");
       }
 
+      // Look the tag up here and go straight to its page.  A redirect to tag_name/<name> fails
+      // for a name with a space in it when mod_rewrite is on (Apache 2.4.60+ refuses a rewritten
+      // query string with a space in it), and Gallery 2 wrote a space in a keyword link as "+".
+      $tag_name = trim((string) $tag_name);
+      $words = trim(str_replace("+", " ", $tag_name));
+      $tag = ORM::factory("tag")
+        ->where("name", "IN", array_values(array_unique([$tag_name, $words])))
+        ->find();
+
       if (!$id) {
-        url::redirect("tag_name/$tag_name", 301);
+        if ($tag->loaded()) {
+          url::redirect($tag->abs_url(), 301);
+        }
+        // g2_import splits a keyword without commas or semicolons at its spaces, so a keyword
+        // of several words has no tag of its own: search for its words instead.
+        if ($words !== "" && module::is_active("search")) {
+          url::redirect("search?q=" . urlencode($words), 301);
+        }
+        throw new Kohana_404_Exception();
       }
 
-      $tag = ORM::factory("tag")->where("name", "=", $tag_name)->find();
       if ($tag->loaded()) {
         item::set_display_context_callback("Tag_Controller::get_display_context", $tag->id);
         // We want to show the item as part of the tag virtual album. Most of this code is below; we'll
