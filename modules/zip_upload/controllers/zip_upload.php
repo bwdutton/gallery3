@@ -74,14 +74,19 @@ class Zip_Upload_Controller extends Controller {
     if (!$lock) {
       return $this->_error(t("This zip is already being sent."), 409);
     }
+    if (zip_upload::cancel_requested($id)) {
+      zip_upload::remove($id);
+      zip_upload::unlock($lock);
+      return $this->_error(t("Stopped."), 410);
+    }
     try {
       $job = zip_upload::load($id);
       if (!$job && $index == 0) {
         zip_upload::cleanup_old();
         $free = zip_upload::free_bytes();
         if ($free !== null && $free < $total * 2.5 + zip_upload::RESERVE_BYTES) {
-          zip_upload::unlock($lock);
           zip_upload::remove($id);
+          zip_upload::unlock($lock);
           return $this->_error(
             t("There isn't enough free space on the server for this zip (%free free).",
               ["free" => zip_upload::bytes($free)]), 507);
@@ -100,8 +105,8 @@ class Zip_Upload_Controller extends Controller {
       if ($index == 0) {
         $magic = file_get_contents($_FILES["Filedata"]["tmp_name"], false, null, 0, 4);
         if ($magic !== "PK\x03\x04" && $magic !== "PK\x05\x06") {
-          zip_upload::unlock($lock);
           zip_upload::remove($id);
+          zip_upload::unlock($lock);
           return $this->_error(t("This is not a zip file."));
         }
       }
@@ -116,9 +121,15 @@ class Zip_Upload_Controller extends Controller {
       fclose($out);
       $job["got"][(int) $index] = 1;
       zip_upload::save($id, $job);
+      if (zip_upload::cancel_requested($id)) {
+        // Cancelled while this piece arrived.
+        zip_upload::remove($id);
+        zip_upload::unlock($lock);
+        return $this->_error(t("Stopped."), 410);
+      }
     } catch (Exception $e) {
-      zip_upload::unlock($lock);
       zip_upload::remove($id);
+      zip_upload::unlock($lock);
       Kohana_Log::add("error", "zip_upload chunk: " . $e->getMessage());
       return $this->_error($e->getMessage(), 500);
     }
@@ -149,6 +160,11 @@ class Zip_Upload_Controller extends Controller {
     if (!$lock) {
       return $this->_error(t("This zip is already being read."), 409);
     }
+    if (zip_upload::cancel_requested($id)) {
+      zip_upload::remove($id);
+      zip_upload::unlock($lock);
+      return $this->_error(t("Stopped."), 410);
+    }
     $zip = zip_upload::path($id, "zip");
     try {
       clearstatcache();
@@ -157,7 +173,7 @@ class Zip_Upload_Controller extends Controller {
         throw new Zip_Upload_Exception(t("Part of the zip did not arrive. Please add it again."));
       }
       rename(zip_upload::path($id, "part"), $zip);
-      $contents = zip_upload::read_directory($zip);
+      $contents = zip_upload::read_directory($zip, $album);
       if (!$contents["files"]) {
         throw new Zip_Upload_Exception(t("There are no photos or videos in this zip."));
       }
@@ -168,8 +184,8 @@ class Zip_Upload_Controller extends Controller {
             ["free" => zip_upload::bytes($free)]));
       }
     } catch (Exception $e) {
-      zip_upload::unlock($lock);
       zip_upload::remove($id);
+      zip_upload::unlock($lock);
       if (!($e instanceof Zip_Upload_Exception)) {
         Kohana_Log::add("error", "zip_upload start: " . $e->getMessage());
       }
@@ -188,6 +204,12 @@ class Zip_Upload_Controller extends Controller {
             "added" => 0, "albums" => [], "new_albums" => 0, "lock_waits" => 0,
             "created" => time()];
     zip_upload::save($id, $job);
+    if (zip_upload::cancel_requested($id)) {
+      // Cancelled while the zip was being read.
+      zip_upload::remove($id);
+      zip_upload::unlock($lock);
+      return $this->_error(t("Stopped."), 410);
+    }
     zip_upload::unlock($lock);
     json::reply(["result" => "ok", "total" => count($job["files"])]);
   }
@@ -240,10 +262,10 @@ class Zip_Upload_Controller extends Controller {
       }
       while ($job["pos"] < $total) {
         clearstatcache();
-        if (!is_file($zip)) {
+        if (zip_upload::cancel_requested($id) || !is_file($zip)) {
           // Cancelled while this step was running.
-          zip_upload::unlock($lock);
           zip_upload::remove($id);
+          zip_upload::unlock($lock);
           return $this->_error(t("Stopped. Photos added so far stay in the album."), 410);
         }
         $file = $job["files"][$job["pos"]];
@@ -280,6 +302,12 @@ class Zip_Upload_Controller extends Controller {
       zip_upload::unlock($lock);
       Kohana_Log::add("error", "zip_upload step: " . $e->getMessage());
       return $this->_error($e->getMessage(), 500);
+    }
+    if (zip_upload::cancel_requested($id)) {
+      // Cancelled while this step added its last photo.
+      zip_upload::remove($id);
+      zip_upload::unlock($lock);
+      return $this->_error(t("Stopped. Photos added so far stay in the album."), 410);
     }
     zip_upload::unlock($lock);
 
@@ -318,9 +346,14 @@ class Zip_Upload_Controller extends Controller {
         access::forbidden();
       }
       $lock = zip_upload::lock($id);
-      // A running step finishes its photo; the next step finds no job and stops.
-      zip_upload::remove($id);
-      zip_upload::unlock($lock);
+      if ($lock) {
+        zip_upload::remove($id);
+        zip_upload::unlock($lock);
+      } else {
+        // A request is working on this upload: it finishes its photo or piece, then stops and
+        // removes the upload's files itself.
+        zip_upload::request_cancel($id);
+      }
     }
     json::reply(["result" => "ok"]);
   }

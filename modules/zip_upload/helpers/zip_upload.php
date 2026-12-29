@@ -106,8 +106,13 @@ class zip_upload_Core {
     }
   }
 
+  /**
+   * Remove an upload's files.  Call it holding the upload's lock.  The lock file itself stays:
+   * deleting it while another request has it open would let a third request lock a new file
+   * alongside.  cleanup_old() removes lock files a day after their last use.
+   */
   public static function remove($id) {
-    foreach (["part", "zip", "json", "json.tmp", "lock"] as $ext) {
+    foreach (["part", "zip", "json", "json.tmp", "cancel"] as $ext) {
       @unlink(self::path($id, $ext));
     }
   }
@@ -116,9 +121,26 @@ class zip_upload_Core {
   public static function lock($id) {
     $handle = fopen(self::path($id, "lock"), "c");
     if (!$handle || !flock($handle, LOCK_EX | LOCK_NB)) {
+      if ($handle) {
+        fclose($handle);
+      }
       return null;
     }
+    touch(self::path($id, "lock"));   // in use: cleanup_old() leaves it alone
     return $handle;
+  }
+
+  /**
+   * Ask the request that holds an upload's lock to stop it (cancel() could not lock it).  That
+   * request removes the upload's files when it sees this.
+   */
+  public static function request_cancel($id) {
+    @file_put_contents(self::path($id, "cancel"), "");
+  }
+
+  public static function cancel_requested($id) {
+    clearstatcache(true, self::path($id, "cancel"));
+    return is_file(self::path($id, "cancel"));
   }
 
   public static function unlock($handle) {
@@ -183,12 +205,27 @@ class zip_upload_Core {
     return preg_replace('/[\x80-\xff]/', "_", $name);
   }
 
+  /** True if a folder's name is the album's name, title or slug (case and accents aside). */
+  public static function same_name($folder, $album) {
+    if (!$album || !$album->loaded()) {
+      return false;
+    }
+    $folder = trim($folder);
+    foreach ([(string) $album->name, (string) $album->title] as $name) {
+      if ($name !== "" && mb_strtolower(trim($name)) === mb_strtolower($folder)) {
+        return true;
+      }
+    }
+    $slug = item::convert_filename_to_slug($folder);
+    return $slug !== "" && strcasecmp($slug, (string) $album->slug) == 0;
+  }
+
   /**
-   * Read the zip's table of contents.  Returns the photos and videos to add (in a natural order,
-   * with one folder that holds everything taken off), the files that are not photos or videos,
-   * and problems with single files.
+   * Read the zip's table of contents.  Returns the photos and videos to add (in a natural order),
+   * the files that are not photos or videos, and problems with single files.  If everything is in
+   * one folder named like $album (the album the zip is added to), that folder is taken off.
    */
-  public static function read_directory($zip) {
+  public static function read_directory($zip, $album=null) {
     $size = filesize($zip);
     $handle = fopen($zip, "rb");
     if (!$handle || $size < 22) {
@@ -375,8 +412,9 @@ class zip_upload_Core {
           ["count" => count($files), "max" => self::max_files()]));
     }
 
-    // A zip of one folder ("Christmas/IMG_1.jpg, ...") adds the folder's contents, so the photos
-    // land in the album that was open instead of in a new album with the same name.
+    // Folders become albums.  But a zip of one folder named like the album it is added to
+    // ("Christmas.zip" holding "Christmas/IMG_1.jpg, ..." added to the album Christmas) adds the
+    // folder's contents, instead of an album Christmas inside the album Christmas.
     $top = null;
     $wrapped = count($files) > 0;
     foreach ($files as $file) {
@@ -385,6 +423,9 @@ class zip_upload_Core {
         break;
       }
       $top = $file["p"][0];
+    }
+    if ($wrapped && !self::same_name($top, $album)) {
+      $wrapped = false;
     }
     foreach ($files as &$file) {
       if ($wrapped) {
