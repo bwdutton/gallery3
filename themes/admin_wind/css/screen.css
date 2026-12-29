@@ -1063,3 +1063,64 @@ ul.sf-menu li li li.sfHover ul {
 #g-admin-dashboard-sidebar .ui-dialog-titlebar {
   padding: .2em .4em;
 }
+
+/** *******************************************************************
+ *  9) Responsive layout
+ *
+ *  Shared grid rules live in lib/gallery.responsive.css
+ *********************************************************************/
+
+@media screen and (max-width: 974px) {
+  .g-view {
+    min-width: 0 !important;
+  }
+
+  #g-site-admin-menu {
+    clear: both;
+    position: static;
+  }
+
+  #g-content {
+    width: auto;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  #g-header {
+    padding: 0 10px .5em;
+  }
+
+  /* Wrap the login menu beside the logo instead of dropping below it */
+  #g-header #g-login-menu {
+    float: none;
+    overflow: hidden;
+  }
+
+  #g-content {
+    padding: 0 10px;
+  }
+
+  #g-sidebar {
+    padding: 0 10px;
+  }
+
+  #g-footer {
+    padding: 10px;
+  }
+
+  /* Wide admin tables scroll horizontally instead of widening the page */
+  #g-content table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #g-admin-graphics .g-available .g-block,
+  #g-site-theme,
+  #g-admin-theme,
+  .g-admin-blocks-list {
+    float: none;
+    margin-right: 0;
+    width: auto;
+  }
+}

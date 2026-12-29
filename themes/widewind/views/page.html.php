@@ -4,6 +4,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" <?= $theme->html_attributes() ?> xml:lang="en" lang="en">
   <head>
     <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <?php $theme->start_combining("script,css") ?>
     <title>
       <?php if ($page_title): ?>
@@ -69,6 +70,7 @@
     <?php if (locales::is_rtl()): ?>
     <?= $theme->css("screen-rtl.css") ?>
     <?php endif; ?>
+    <?= $theme->css("gallery.responsive.css") ?>
     <!--[if lte IE 8]>
     <link rel="stylesheet" type="text/css" href="<?= $theme->url("css/fix-ie.css") ?>"
           media="screen,print,projection" />
